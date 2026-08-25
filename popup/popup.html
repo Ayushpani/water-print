@@ -11,7 +11,10 @@
       <span class="brand-icon">🌱</span>
       <span class="brand-name">Footprint Garden</span>
     </div>
-    <button class="icon-btn" id="newGardenBtn" title="New garden">+</button>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="shareBtn" title="Share your garden">⤴</button>
+      <button class="icon-btn" id="newGardenBtn" title="New garden">+</button>
+    </div>
   </header>
 
   <div class="garden-switcher" id="gardenSwitcher"></div>
@@ -86,6 +89,18 @@
   <footer class="footer">
     <p>100% local · no accounts · no servers · no analytics leaving your device</p>
   </footer>
+
+  <div class="share-overlay" id="shareOverlay">
+    <div class="share-modal">
+      <canvas id="shareCanvas" width="600" height="750"></canvas>
+      <div class="share-actions">
+        <button class="share-btn primary" id="shareDownloadBtn">Download PNG</button>
+        <button class="share-btn" id="shareCopyBtn">Copy image</button>
+        <button class="share-btn ghost" id="shareCloseBtn">Close</button>
+      </div>
+      <p class="share-hint" id="shareCopyHint"></p>
+    </div>
+  </div>
 
   <script src="../lib/config.js"></script>
   <script src="popup.js"></script>

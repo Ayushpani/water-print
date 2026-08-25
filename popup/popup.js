@@ -204,8 +204,142 @@ function renderBarChart(state) {
   svg.innerHTML = markup;
 }
 
+// ---------- Share card ----------
+let lastState = null;
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawShareCard(state) {
+  const canvas = document.getElementById("shareCanvas");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  const garden = activeGarden(state);
+
+  // Background
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#eaf6ec");
+  bg.addColorStop(1, "#cdeccf");
+  ctx.fillStyle = bg;
+  roundRect(ctx, 0, 0, W, H, 28);
+  ctx.fill();
+
+  // Header
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#1f2b20";
+  ctx.font = "700 30px -apple-system, sans-serif";
+  ctx.fillText("🌱 Footprint Garden", 36, 70);
+  ctx.font = "600 18px -apple-system, sans-serif";
+  ctx.fillStyle = "#4a5d47";
+  ctx.fillText(garden.name, 36, 100);
+
+  // Ground card
+  roundRect(ctx, 30, 130, W - 60, 260, 20);
+  ctx.fillStyle = "#ffffffb0";
+  ctx.fill();
+
+  // Plants
+  const plants = garden.plants;
+  if (plants.length === 0) {
+    ctx.font = "40px -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("🌱", W / 2, 280);
+    ctx.font = "16px -apple-system, sans-serif";
+    ctx.fillStyle = "#6b7a67";
+    ctx.fillText("Just getting started…", W / 2, 320);
+  } else {
+    const cols = Math.min(6, plants.length);
+    const rows = Math.ceil(plants.length / 6);
+    const cellW = (W - 100) / cols;
+    ctx.textAlign = "center";
+    plants.forEach((p, i) => {
+      const species = CONFIG.SPECIES[p.species];
+      const scale = STAGE_SCALE[p.stage] || 0.4;
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const x = 60 + cellW * col + cellW / 2;
+      const y = 240 + row * 70;
+      ctx.font = `${34 + scale * 26}px -apple-system, sans-serif`;
+      ctx.fillText(species.emoji, x, y);
+    });
+    ctx.textAlign = "left";
+  }
+
+  // Stats row
+  const stats = [
+    { label: "ml water", value: state.totals.waterMl.toFixed(1) },
+    { label: "day streak", value: String(state.streak.current || 0) },
+    { label: "plants", value: String(plants.length) }
+  ];
+  const statW = (W - 72) / 3;
+  stats.forEach((s, i) => {
+    const x = 36 + statW * i;
+    ctx.textAlign = "left";
+    ctx.font = "700 30px -apple-system, sans-serif";
+    ctx.fillStyle = "#3f9d5c";
+    ctx.fillText(s.value, x, 450);
+    ctx.font = "13px -apple-system, sans-serif";
+    ctx.fillStyle = "#6b7a67";
+    ctx.fillText(s.label, x, 472);
+  });
+
+  // Tagline + watermark
+  ctx.font = "italic 15px -apple-system, sans-serif";
+  ctx.fillStyle = "#4a5d47";
+  ctx.fillText("Every AI chat, growing something real. 🌿", 36, 520);
+  ctx.font = "12px -apple-system, sans-serif";
+  ctx.fillStyle = "#8fa08b";
+  ctx.fillText("~estimated water/energy/CO2 footprint · Footprint Garden extension", 36, H - 30);
+}
+
+function openShareModal() {
+  if (!lastState) return;
+  drawShareCard(lastState);
+  document.getElementById("shareOverlay").classList.add("open");
+  document.getElementById("shareCopyHint").textContent = "";
+}
+
+function closeShareModal() {
+  document.getElementById("shareOverlay").classList.remove("open");
+}
+
+document.getElementById("shareBtn").addEventListener("click", openShareModal);
+document.getElementById("shareCloseBtn").addEventListener("click", closeShareModal);
+document.getElementById("shareOverlay").addEventListener("click", (e) => {
+  if (e.target.id === "shareOverlay") closeShareModal();
+});
+
+document.getElementById("shareDownloadBtn").addEventListener("click", () => {
+  const canvas = document.getElementById("shareCanvas");
+  const link = document.createElement("a");
+  link.download = "footprint-garden.png";
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+});
+
+document.getElementById("shareCopyBtn").addEventListener("click", async () => {
+  const canvas = document.getElementById("shareCanvas");
+  const hint = document.getElementById("shareCopyHint");
+  try {
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+    hint.textContent = "Copied! Paste it anywhere.";
+  } catch (err) {
+    hint.textContent = "Couldn't copy automatically — right-click the image to save it.";
+  }
+});
+
 // ---------- Render ----------
 function render(state) {
+  lastState = state;
   renderGardenSwitcher(state);
   renderCan(state);
   renderSpecies(state);
