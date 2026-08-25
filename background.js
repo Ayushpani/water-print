@@ -11,12 +11,18 @@ function todayKey(date = new Date()) {
   return date.toISOString().slice(0, 10);
 }
 
+function makeGarden(name) {
+  return { id: `g-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, name, plants: [] };
+}
+
 function defaultState() {
+  const garden = makeGarden("My Garden");
   return {
     canMl: 0,
     totals: { waterMl: 0, energyWh: 0, co2G: 0 },
     dailyTotals: {}, // { "YYYY-MM-DD": { waterMl, energyWh, co2G } }
-    plants: [],
+    gardens: [garden],
+    activeGardenId: garden.id,
     streak: { current: 0, lastActiveDay: null },
     lastModel: null,
     lastPlatform: null,
@@ -24,9 +30,21 @@ function defaultState() {
   };
 }
 
+// Migrate pre-multi-garden state (a flat `plants` array) into `gardens`.
+function migrate(state) {
+  if (!state.gardens) {
+    const garden = makeGarden("My Garden");
+    garden.plants = state.plants || [];
+    state.gardens = [garden];
+    state.activeGardenId = garden.id;
+    delete state.plants;
+  }
+  return state;
+}
+
 async function getState() {
   const stored = await chrome.storage.local.get(STORAGE_KEY);
-  return stored[STORAGE_KEY] || defaultState();
+  return migrate(stored[STORAGE_KEY] || defaultState());
 }
 
 async function setState(state) {
@@ -35,10 +53,16 @@ async function setState(state) {
   return state;
 }
 
+function activeGarden(state) {
+  return state.gardens.find((g) => g.id === state.activeGardenId) || state.gardens[0];
+}
+
 function applyTick(state) {
   const now = Date.now();
-  state.plants = Model.tickGarden(state.plants, now);
-  state.plants = Model.maybeMultiply(state.plants, now);
+  for (const garden of state.gardens) {
+    garden.plants = Model.tickGarden(garden.plants, now);
+    garden.plants = Model.maybeMultiply(garden.plants, now);
+  }
   return state;
 }
 
@@ -49,6 +73,7 @@ function updateStreak(state) {
   state.streak.current =
     state.streak.lastActiveDay === yesterday ? state.streak.current + 1 : 1;
   state.streak.lastActiveDay = key;
+  state.streak.best = Math.max(state.streak.best || 0, state.streak.current);
   return state;
 }
 
@@ -91,8 +116,12 @@ async function handlePlant(speciesId) {
   if (!Model.canPlant(species, state.canMl)) {
     return { ok: false, reason: "not_enough_water", state };
   }
+  const garden = activeGarden(state);
+  if (garden.plants.length >= CONFIG.MAX_PLANTS_PER_GARDEN) {
+    return { ok: false, reason: "garden_full", state };
+  }
   state.canMl -= Model.costOf(speciesId);
-  state.plants.push(Model.createPlant(speciesId));
+  garden.plants.push(Model.createPlant(speciesId));
   state = applyTick(state);
   await setState(state);
   return { ok: true, state };
@@ -100,13 +129,54 @@ async function handlePlant(speciesId) {
 
 async function handleWater(plantId) {
   let state = await getState();
-  const idx = state.plants.findIndex((p) => p.id === plantId);
+  const garden = activeGarden(state);
+  const idx = garden.plants.findIndex((p) => p.id === plantId);
   if (idx === -1) return { ok: false, reason: "not_found", state };
-  const cost = CONFIG.CAN_CAPACITY_ML * 0.1;
+  const cost = CONFIG.RE_WATER_COST_ML;
   if (state.canMl < cost) return { ok: false, reason: "not_enough_water", state };
   state.canMl -= cost;
-  state.plants[idx] = Model.waterPlant(state.plants[idx], Date.now());
+  garden.plants[idx] = Model.waterPlant(garden.plants[idx], Date.now());
   state = applyTick(state);
+  await setState(state);
+  return { ok: true, state };
+}
+
+async function handleCreateGarden(name) {
+  let state = await getState();
+  if (state.gardens.length >= CONFIG.MAX_GARDENS) {
+    return { ok: false, reason: "too_many_gardens", state };
+  }
+  const garden = makeGarden(name || `Garden ${state.gardens.length + 1}`);
+  state.gardens.push(garden);
+  state.activeGardenId = garden.id;
+  await setState(state);
+  return { ok: true, state };
+}
+
+async function handleSwitchGarden(gardenId) {
+  let state = await getState();
+  if (!state.gardens.some((g) => g.id === gardenId)) {
+    return { ok: false, reason: "not_found", state };
+  }
+  state.activeGardenId = gardenId;
+  await setState(state);
+  return { ok: true, state };
+}
+
+async function handleRenameGarden(gardenId, name) {
+  let state = await getState();
+  const garden = state.gardens.find((g) => g.id === gardenId);
+  if (!garden) return { ok: false, reason: "not_found", state };
+  garden.name = (name || garden.name).slice(0, 24);
+  await setState(state);
+  return { ok: true, state };
+}
+
+async function handleDeleteGarden(gardenId) {
+  let state = await getState();
+  if (state.gardens.length <= 1) return { ok: false, reason: "last_garden", state };
+  state.gardens = state.gardens.filter((g) => g.id !== gardenId);
+  if (state.activeGardenId === gardenId) state.activeGardenId = state.gardens[0].id;
   await setState(state);
   return { ok: true, state };
 }
@@ -128,21 +198,35 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           break;
         }
         case "PLANT_SPECIES": {
-          const result = await handlePlant(message.speciesId);
-          sendResponse(result);
+          sendResponse(await handlePlant(message.speciesId));
           break;
         }
         case "WATER_PLANT": {
-          const result = await handleWater(message.plantId);
-          sendResponse(result);
+          sendResponse(await handleWater(message.plantId));
+          break;
+        }
+        case "CREATE_GARDEN": {
+          sendResponse(await handleCreateGarden(message.name));
+          break;
+        }
+        case "SWITCH_GARDEN": {
+          sendResponse(await handleSwitchGarden(message.gardenId));
+          break;
+        }
+        case "RENAME_GARDEN": {
+          sendResponse(await handleRenameGarden(message.gardenId, message.name));
+          break;
+        }
+        case "DELETE_GARDEN": {
+          sendResponse(await handleDeleteGarden(message.gardenId));
           break;
         }
         case "OPEN_GARDEN_WINDOW": {
           await chrome.windows.create({
             url: chrome.runtime.getURL("popup/popup.html"),
             type: "popup",
-            width: 360,
-            height: 640
+            width: 380,
+            height: 660
           });
           sendResponse({ ok: true });
           break;

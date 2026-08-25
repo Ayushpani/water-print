@@ -6,43 +6,85 @@
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <header class="header">
-    <h1>🌱 Footprint Garden</h1>
-    <p class="tagline">Your AI chats, growing something real.</p>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">🌱</span>
+      <span class="brand-name">Footprint Garden</span>
+    </div>
+    <button class="icon-btn" id="newGardenBtn" title="New garden">+</button>
   </header>
 
-  <section class="can-section">
-    <div class="can">
-      <div class="can-fill" id="canFill"></div>
-    </div>
-    <div class="can-label">
-      <span id="canMl">0.0</span> / <span id="canCapacity">15</span> ml
-      <span class="hint">(about <span id="canRaindrops">0</span> raindrops)</span>
-    </div>
-  </section>
+  <div class="garden-switcher" id="gardenSwitcher"></div>
 
-  <section class="garden-section">
-    <svg id="gardenScene" viewBox="0 0 320 140" aria-label="Your garden"></svg>
-    <p class="empty-hint" id="emptyHint">Plant your first seed below to start your garden.</p>
-  </section>
+  <nav class="tabs">
+    <button class="tab active" data-tab="garden">Garden</button>
+    <button class="tab" data-tab="analytics">Analytics</button>
+  </nav>
 
-  <section class="species-section">
-    <h2>Plant something</h2>
-    <div class="species-grid" id="speciesGrid"></div>
-  </section>
+  <main>
+    <section id="tabGarden" class="tab-panel active">
+      <div class="can-card">
+        <div class="can-row">
+          <div class="can">
+            <div class="can-fill" id="canFill"></div>
+            <div class="can-drop">💧</div>
+          </div>
+          <div class="can-text">
+            <div class="can-ml"><span id="canMl">0.0</span><span class="can-unit">ml</span></div>
+            <div class="can-sub">of <span id="canCapacity">5</span>ml can</div>
+          </div>
+        </div>
+      </div>
 
-  <section class="stats-section">
-    <h2>Lifetime footprint <span class="estimate-badge" title="These are rough estimates based on public inference studies, not measurements.">~ estimate</span></h2>
-    <div class="stats-grid">
-      <div class="stat"><span class="stat-value" id="totalWater">0</span><span class="stat-label">ml water</span></div>
-      <div class="stat"><span class="stat-value" id="totalEnergy">0</span><span class="stat-label">Wh energy</span></div>
-      <div class="stat"><span class="stat-value" id="totalCo2">0</span><span class="stat-label">g CO₂</span></div>
-    </div>
-    <p class="streak" id="streakLine"></p>
-  </section>
+      <div class="garden-card">
+        <svg id="gardenScene" viewBox="0 0 320 130" aria-label="Your garden"></svg>
+        <p class="empty-hint" id="emptyHint">Plant your first seed below — moss costs just 1ml.</p>
+      </div>
+
+      <div class="species-card">
+        <div class="species-grid" id="speciesGrid"></div>
+      </div>
+    </section>
+
+    <section id="tabAnalytics" class="tab-panel">
+      <div class="streak-card">
+        <div class="streak-flame" id="streakFlame">🔥</div>
+        <div class="streak-info">
+          <div class="streak-current"><span id="streakCurrent">0</span> day streak</div>
+          <div class="streak-best">best: <span id="streakBest">0</span> days</div>
+        </div>
+      </div>
+
+      <div class="heatmap-card">
+        <div class="card-title">Activity <span class="muted">(last 10 weeks)</span></div>
+        <svg id="heatmap" viewBox="0 0 220 90"></svg>
+        <div class="heatmap-legend">
+          <span>less</span>
+          <span class="hm-swatch l0"></span>
+          <span class="hm-swatch l1"></span>
+          <span class="hm-swatch l2"></span>
+          <span class="hm-swatch l3"></span>
+          <span class="hm-swatch l4"></span>
+          <span>more</span>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="card-title">Water collected <span class="muted">(last 14 days)</span></div>
+        <svg id="barChart" viewBox="0 0 300 90"></svg>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat"><span class="stat-value" id="totalWater">0</span><span class="stat-label">ml water</span></div>
+        <div class="stat"><span class="stat-value" id="totalEnergy">0</span><span class="stat-label">Wh energy</span></div>
+        <div class="stat"><span class="stat-value" id="totalCo2">0</span><span class="stat-label">g CO₂</span></div>
+      </div>
+      <p class="estimate-note">~ estimates, based on public inference studies<span id="lastSeen"></span></p>
+    </section>
+  </main>
 
   <footer class="footer">
-    <p>100% local. No accounts, no servers, no analytics.</p>
+    <p>100% local · no accounts · no servers · no analytics leaving your device</p>
   </footer>
 
   <script src="../lib/config.js"></script>

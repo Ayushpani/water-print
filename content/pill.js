@@ -26,31 +26,53 @@
     const pill = el("div", { id: PILL_ID });
     pill.setAttribute(
       "style",
-      `position:fixed; right:${pos.right}px; bottom:${pos.bottom}px; z-index:2147483647;
-       display:flex; align-items:center; gap:8px; padding:8px 12px;
-       background:#1c221bcc; color:#eaf2e7; font:12px -apple-system,sans-serif;
-       border-radius:20px; box-shadow:0 4px 16px rgba(0,0,0,0.25); cursor:grab;
-       backdrop-filter:blur(6px); user-select:none;`
+      `all:initial; position:fixed; right:${pos.right}px; bottom:${pos.bottom}px; z-index:2147483647;
+       display:flex; align-items:center; gap:9px; padding:7px 14px 7px 10px;
+       background:linear-gradient(135deg, #1c2b1ee6, #14251ae6); color:#eaf2e7;
+       font:600 12px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+       border-radius:999px; border:1px solid #3a5a3f80;
+       box-shadow:0 6px 20px rgba(0,0,0,0.28), 0 1px 2px rgba(0,0,0,0.2);
+       cursor:grab; backdrop-filter:blur(10px); user-select:none;
+       transition:box-shadow 0.2s ease, transform 0.2s ease;`
     );
+    pill.addEventListener("mouseenter", () => {
+      pill.style.boxShadow = "0 8px 26px rgba(0,0,0,0.35), 0 1px 2px rgba(0,0,0,0.2)";
+      pill.style.transform = "translateY(-1px)";
+    });
+    pill.addEventListener("mouseleave", () => {
+      pill.style.boxShadow = "0 6px 20px rgba(0,0,0,0.28), 0 1px 2px rgba(0,0,0,0.2)";
+      pill.style.transform = "none";
+    });
+
+    const leaf = el("span", { textContent: "🌱", style: "font-size:15px; line-height:1;" });
 
     const canWrap = el("div", {
-      style: "width:34px; height:14px; border-radius:7px; background:#1f3a4d; overflow:hidden; position:relative;"
+      style: "width:36px; height:15px; border-radius:8px; background:#1b2c3899; overflow:hidden; position:relative; border:1px solid #ffffff1a;"
     });
     const canFill = el("div", {
       id: "fg-pill-fill",
-      style: "height:100%; width:0%; background:#6fb3e0; transition:width 0.5s ease;"
+      style: "position:absolute; left:0; bottom:0; right:0; height:0%; background:linear-gradient(180deg,#7fc6ee,#3f86bd); transition:height 0.6s cubic-bezier(0.22,1,0.36,1);"
     });
     canWrap.appendChild(canFill);
 
-    const label = el("span", { id: "fg-pill-label", textContent: "0.0 ml" });
+    const label = el("span", { id: "fg-pill-label", textContent: "0.0 ml", style: "letter-spacing:0.2px;" });
+    const streakBadge = el("span", {
+      id: "fg-pill-streak",
+      style: "font-size:11px; opacity:0.85; display:none; align-items:center; gap:2px;"
+    });
+
     const dismissBtn = el("button", {
       textContent: "×",
       title: "Hide Footprint Garden pill",
-      style: "background:none; border:none; color:#9db097; font-size:14px; cursor:pointer; padding:0 0 0 4px; line-height:1;"
+      style: "all:initial; cursor:pointer; color:#9db097; font:14px/1 sans-serif; padding:0 0 0 2px;"
     });
+    dismissBtn.addEventListener("mouseenter", () => (dismissBtn.style.color = "#eaf2e7"));
+    dismissBtn.addEventListener("mouseleave", () => (dismissBtn.style.color = "#9db097"));
 
+    pill.appendChild(leaf);
     pill.appendChild(canWrap);
     pill.appendChild(label);
+    pill.appendChild(streakBadge);
     pill.appendChild(dismissBtn);
     document.documentElement.appendChild(pill);
 
@@ -111,8 +133,18 @@
         const pct = Math.min(100, (state.canMl / CONFIG.CAN_CAPACITY_ML) * 100);
         const fillEl = document.getElementById("fg-pill-fill");
         const labelEl = document.getElementById("fg-pill-label");
-        if (fillEl) fillEl.style.width = `${pct}%`;
+        const streakEl = document.getElementById("fg-pill-streak");
+        if (fillEl) fillEl.style.height = `${pct}%`;
         if (labelEl) labelEl.textContent = `${state.canMl.toFixed(1)} ml`;
+        if (streakEl) {
+          const streak = (state.streak && state.streak.current) || 0;
+          if (streak > 0) {
+            streakEl.style.display = "inline-flex";
+            streakEl.textContent = `🔥${streak}`;
+          } else {
+            streakEl.style.display = "none";
+          }
+        }
       });
     }
 

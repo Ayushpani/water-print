@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Footprint Garden",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Turn your AI chat usage into a living garden. Estimates water/energy/CO2 footprint and grows plants as you collect it. 100% local, no accounts, no tracking.",
   "icons": {
     "16": "icons/icon16.png",
