@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Footprint Garden</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="header">
+    <h1>🌱 Footprint Garden</h1>
+    <p class="tagline">Your AI chats, growing something real.</p>
+  </header>
+
+  <section class="can-section">
+    <div class="can">
+      <div class="can-fill" id="canFill"></div>
+    </div>
+    <div class="can-label">
+      <span id="canMl">0.0</span> / <span id="canCapacity">15</span> ml
+      <span class="hint">(about <span id="canRaindrops">0</span> raindrops)</span>
+    </div>
+  </section>
+
+  <section class="garden-section">
+    <svg id="gardenScene" viewBox="0 0 320 140" aria-label="Your garden"></svg>
+    <p class="empty-hint" id="emptyHint">Plant your first seed below to start your garden.</p>
+  </section>
+
+  <section class="species-section">
+    <h2>Plant something</h2>
+    <div class="species-grid" id="speciesGrid"></div>
+  </section>
+
+  <section class="stats-section">
+    <h2>Lifetime footprint <span class="estimate-badge" title="These are rough estimates based on public inference studies, not measurements.">~ estimate</span></h2>
+    <div class="stats-grid">
+      <div class="stat"><span class="stat-value" id="totalWater">0</span><span class="stat-label">ml water</span></div>
+      <div class="stat"><span class="stat-value" id="totalEnergy">0</span><span class="stat-label">Wh energy</span></div>
+      <div class="stat"><span class="stat-value" id="totalCo2">0</span><span class="stat-label">g CO₂</span></div>
+    </div>
+    <p class="streak" id="streakLine"></p>
+  </section>
+
+  <footer class="footer">
+    <p>100% local. No accounts, no servers, no analytics.</p>
+  </footer>
+
+  <script src="../lib/config.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
