@@ -18,6 +18,8 @@ function defaultState() {
     dailyTotals: {}, // { "YYYY-MM-DD": { waterMl, energyWh, co2G } }
     plants: [],
     streak: { current: 0, lastActiveDay: null },
+    lastModel: null,
+    lastPlatform: null,
     updatedAt: Date.now()
   };
 }
@@ -50,14 +52,23 @@ function updateStreak(state) {
   return state;
 }
 
+async function broadcastStateUpdated() {
+  const tabs = await chrome.tabs.query({});
+  for (const tab of tabs) {
+    if (tab.id) chrome.tabs.sendMessage(tab.id, { type: "STATE_UPDATED" }, () => void chrome.runtime.lastError);
+  }
+}
+
 async function handleFootprintIncrement(payload) {
   let state = await getState();
-  const { waterMl, energyWh, co2G } = payload;
+  const { waterMl, energyWh, co2G, model, platform } = payload;
 
   state.canMl = Math.min(CONFIG.CAN_CAPACITY_ML, state.canMl + waterMl);
   state.totals.waterMl += waterMl;
   state.totals.energyWh += energyWh;
   state.totals.co2G += co2G;
+  state.lastModel = model || state.lastModel;
+  state.lastPlatform = platform || state.lastPlatform;
 
   const key = todayKey();
   const bucket = state.dailyTotals[key] || { waterMl: 0, energyWh: 0, co2G: 0 };
@@ -68,7 +79,9 @@ async function handleFootprintIncrement(payload) {
 
   state = updateStreak(state);
   state = applyTick(state);
-  return setState(state);
+  state = await setState(state);
+  broadcastStateUpdated();
+  return state;
 }
 
 async function handlePlant(speciesId) {
@@ -122,6 +135,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         case "WATER_PLANT": {
           const result = await handleWater(message.plantId);
           sendResponse(result);
+          break;
+        }
+        case "OPEN_GARDEN_WINDOW": {
+          await chrome.windows.create({
+            url: chrome.runtime.getURL("popup/popup.html"),
+            type: "popup",
+            width: 360,
+            height: 640
+          });
+          sendResponse({ ok: true });
           break;
         }
         default:

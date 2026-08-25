@@ -23,8 +23,11 @@ function renderStats(state) {
   document.getElementById("totalEnergy").textContent = state.totals.energyWh.toFixed(2);
   document.getElementById("totalCo2").textContent = state.totals.co2G.toFixed(2);
   const streak = state.streak.current || 0;
-  document.getElementById("streakLine").textContent =
-    streak > 0 ? `🔥 ${streak} day streak` : "Chat today to start a streak.";
+  const streakText = streak > 0 ? `🔥 ${streak} day streak` : "Chat today to start a streak.";
+  const modelText = state.lastPlatform
+    ? ` · last seen: ${state.lastPlatform}${state.lastModel ? ` (${state.lastModel})` : ""}`
+    : "";
+  document.getElementById("streakLine").textContent = streakText + modelText;
 }
 
 function renderSpecies(state) {
