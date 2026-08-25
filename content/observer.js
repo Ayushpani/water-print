@@ -9,22 +9,33 @@
   const platform = CONFIG.platformConfigFor(location.hostname);
   if (!platform) return;
 
-  function firstMatching(selectors) {
+  function matchesAny(el, selectors) {
     for (const sel of selectors) {
       try {
-        const el = document.querySelector(sel);
-        if (el) return sel;
+        if (el.matches && el.matches(sel)) return true;
       } catch (e) {
-        // invalid selector for this browser/site, skip it
+        // ignore invalid selector
+      }
+    }
+    return false;
+  }
+
+  function closestAny(el, selectors) {
+    for (const sel of selectors) {
+      try {
+        const match = el.closest && el.closest(sel);
+        if (match) return match;
+      } catch (e) {
+        // ignore invalid selector
       }
     }
     return null;
   }
 
-  function queryAll(selectors) {
+  function findWithin(root, selectors) {
     for (const sel of selectors) {
       try {
-        const els = document.querySelectorAll(sel);
+        const els = root.querySelectorAll ? root.querySelectorAll(sel) : [];
         if (els.length > 0) return Array.from(els);
       } catch (e) {
         // ignore
@@ -46,31 +57,63 @@
     return platform.label;
   }
 
-  const seen = new WeakSet();
-  let debounceTimer = null;
-
   function textOf(el) {
     return el ? el.innerText || el.textContent || "" : "";
   }
 
-  function processNewExchanges() {
-    const assistantEls = queryAll(platform.assistantSelectors);
-    const userEls = queryAll(platform.userSelectors);
-    const newAssistant = assistantEls.filter((el) => !seen.has(el));
-    if (newAssistant.length === 0) return;
+  // Candidate assistant elements we've seen appear/change but haven't
+  // finalized yet (still possibly streaming). Cheap Set keyed by element,
+  // not a full-document rescan.
+  const pending = new Set();
+  const finalized = new WeakSet();
+  let debounceTimer = null;
 
+  function collectFromNode(node, out) {
+    if (node.nodeType === Node.TEXT_NODE) node = node.parentElement;
+    if (!node || node.nodeType !== Node.ELEMENT_NODE) return;
+
+    if (matchesAny(node, platform.assistantSelectors)) out.add(node);
+    const ancestor = closestAny(node, platform.assistantSelectors);
+    if (ancestor) out.add(ancestor);
+
+    // A newly-added subtree may contain assistant nodes without being one.
+    for (const el of findWithin(node, platform.assistantSelectors)) out.add(el);
+  }
+
+  function onMutations(mutations) {
+    for (const m of mutations) {
+      if (m.type === "childList") {
+        m.addedNodes.forEach((n) => collectFromNode(n, pending));
+      } else if (m.type === "characterData") {
+        collectFromNode(m.target, pending);
+      }
+    }
+    if (pending.size > 0) scheduleFinalize();
+  }
+
+  function scheduleFinalize() {
+    clearTimeout(debounceTimer);
+    // Waits for streaming text to settle before counting the response once.
+    debounceTimer = setTimeout(finalizePending, 700);
+  }
+
+  function finalizePending() {
+    if (pending.size === 0) return;
+    const candidates = Array.from(pending);
+    pending.clear();
+
+    const userEls = findWithin(document, platform.userSelectors);
     const modelLabel = detectModelLabel();
 
-    for (const el of newAssistant) {
-      seen.add(el);
+    for (const el of candidates) {
+      if (finalized.has(el) || !document.contains(el)) continue;
       const assistantText = textOf(el);
       if (!assistantText.trim()) continue;
+      finalized.add(el);
 
-      // Best-effort pairing: the nearest preceding user message in DOM order.
       let userText = "";
       for (let i = userEls.length - 1; i >= 0; i--) {
-        const rel = userEls[i].compareDocumentPosition(el);
-        if (rel & Node.DOCUMENT_POSITION_FOLLOWING) {
+        if (userEls[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) {
           userText = textOf(userEls[i]);
           break;
         }
@@ -92,18 +135,22 @@
     }
   }
 
-  function debouncedProcess() {
-    clearTimeout(debounceTimer);
-    // Waits for streaming responses to finish before counting once.
-    debounceTimer = setTimeout(processNewExchanges, 1500);
-  }
-
   function startObserving() {
-    const containerSelector = firstMatching(platform.containerSelectors) || "body";
-    const container = document.querySelector(containerSelector) || document.body;
-    const observer = new MutationObserver(debouncedProcess);
-    observer.observe(container, { childList: true, subtree: true, characterData: true });
-    debouncedProcess();
+    // Observe documentElement (never swapped out by SPA re-renders) rather
+    // than a specific container node, which React/Angular can unmount and
+    // replace — leaving a stale observer that silently stops firing until
+    // the page is reloaded.
+    const observer = new MutationObserver(onMutations);
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      characterData: true
+    });
+
+    // Catch anything already on the page at load (e.g. a chat restored
+    // from history).
+    for (const el of findWithin(document, platform.assistantSelectors)) pending.add(el);
+    if (pending.size > 0) scheduleFinalize();
   }
 
   if (document.readyState === "complete" || document.readyState === "interactive") {
